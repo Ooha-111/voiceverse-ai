@@ -1,7 +1,31 @@
-VoiceVerse AI
-Speak Naturally. Access Everything.
-
-Tap the microphone to begin
-
-Microphone not working? Type here
- Send
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VoiceVerse AI</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>VoiceVerse AI</h1>
+  <p>Speak Naturally. Access Everything.</p>
+  <div id="langs" role="group" aria-label="Language"></div>
+</header>
+<main>
+  <section id="stage" aria-live="polite">
+    <div id="say">Tap the microphone to begin</div>
+    <div id="heard"></div>
+  </section>
+  <button id="mic" aria-label="Speak">
+    <svg viewBox="0 0 24 24" width="56" height="56" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/></svg>
+  </button>
+  <form id="typed" autocomplete="off">
+    <input id="text" placeholder="Microphone not working? Type here" aria-label="Type your answer">
+    <button type="submit">Send</button>
+  </form>
+  <section id="cards"></section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
