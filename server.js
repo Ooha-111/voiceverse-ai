@@ -1,7 +1,7 @@
 // VoiceVerse AI backend: zero dependencies. Static files + scheme/eligibility/application API.
 const http = require('http'), fs = require('fs'), path = require('path');
 const PORT = process.env.PORT || 3000;
-const PUBLIC = path.join(__dirname, 'public');
+const PUBLIC = __dirname;
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
 
 // Illustrative scheme data for the prototype. Verify with official portals before production use.
@@ -60,7 +60,7 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, { trackingId: app.id, scheme: app.scheme, status: STAGES[stage] });
   }
   const file = path.join(PUBLIC, url.pathname === '/' ? 'index.html' : path.normalize(url.pathname));
-  if (!file.startsWith(PUBLIC)) return send(res, 403, { error: 'forbidden' });
+  if (!file.startsWith(PUBLIC)) || !/\.(html|js|css)$/.test(file) || file.endsWith('server.js')) return send(res, 403, { error: 'forbidden' });
   fs.readFile(file, (err, buf) => {
     if (err) return send(res, 404, { error: 'not found' });
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
