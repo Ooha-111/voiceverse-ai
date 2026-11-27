@@ -1,0 +1,27 @@
+:root { --ink:#1d2b24; --paper:#f7f5ef; --leaf:#1f6f50; --saffron:#e08a00; --line:#d9d4c5; }
+* { box-sizing: border-box; }
+body { margin:0; font-family:"Noto Sans","Segoe UI",system-ui,sans-serif; background:var(--paper); color:var(--ink); min-height:100vh; }
+header { padding:24px 20px 8px; text-align:center; }
+h1 { margin:0; font-size:2rem; letter-spacing:-.02em; }
+header p { margin:4px 0 14px; color:#566; }
+#langs { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
+#langs button { border:2px solid var(--leaf); background:#fff; color:var(--leaf); border-radius:999px; padding:8px 16px; font-size:1rem; cursor:pointer; }
+#langs button.on { background:var(--leaf); color:#fff; }
+main { max-width:640px; margin:0 auto; padding:12px 20px 60px; display:flex; flex-direction:column; align-items:center; gap:18px; }
+#stage { width:100%; text-align:center; min-height:120px; }
+#say { font-size:1.5rem; line-height:1.4; font-weight:600; }
+#heard { margin-top:10px; color:#566; font-size:1.05rem; min-height:1.4em; }
+#mic { width:140px; height:140px; border-radius:50%; border:0; background:var(--saffron); color:#fff; cursor:pointer; box-shadow:0 0 0 10px #e08a0033; }
+#mic.listening { background:#c0392b; animation:pulse 1.2s infinite; box-shadow:0 0 0 14px #c0392b33; }
+@keyframes pulse { 50% { transform:scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { #mic.listening { animation:none; } }
+#typed { display:flex; gap:8px; width:100%; }
+#typed input { flex:1; padding:12px; font-size:1rem; border:1px solid var(--line); border-radius:8px; }
+#typed button { padding:12px 18px; font-size:1rem; border:0; border-radius:8px; background:var(--ink); color:#fff; cursor:pointer; }
+:focus-visible { outline:3px solid #1a5fd0; outline-offset:2px; }
+#cards { width:100%; display:flex; flex-direction:column; gap:12px; }
+.card { background:#fff; border:1px solid var(--line); border-left:6px solid var(--leaf); border-radius:6px; padding:14px 16px; }
+.card h3 { margin:0 0 6px; font-size:1.25rem; }
+.card p { margin:4px 0; }
+.card.status { border-left-color:var(--saffron); }
+.pill { display:inline-block; background:#eef6f1; color:var(--leaf); padding:2px 10px; border-radius:999px; font-weight:600; }
