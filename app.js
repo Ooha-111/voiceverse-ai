@@ -34,6 +34,18 @@ const T = {
     noise: 'స్పష్టంగా వినపడలేదు. మళ్లీ చెప్పండి.', again: 'అవును లేదా కాదు అని చెప్పండి.', status: (s, st) => `${s} స్థితి: ${st}.`, cancelled: 'సరే, సమర్పించలేదు.',
     k: { age: 'వయసు', income: 'ఆదాయం', name: 'పేరు', mobile: 'మొబైల్ నంబర్' } },
 };
+
+Object.assign(T.en, { gender: 'Are you male, female or other?', aadhaar: 'Please tell me the last four digits of your Aadhaar number.', filled: (k, v) => `${k}: ${v}.`, formTitle: 'Application form' });
+Object.assign(T.hi, { gender: 'आप पुरुष हैं, महिला हैं या अन्य?', aadhaar: 'कृपया अपने आधार नंबर के आखिरी चार अंक बताइए।', filled: (k, v) => `${k}: ${v}।`, formTitle: 'आवेदन फॉर्म' });
+Object.assign(T.ta, { gender: 'நீங்கள் ஆணா, பெண்ணா அல்லது மற்றவரா?', aadhaar: 'உங்கள் ஆதார் எண்ணின் கடைசி நான்கு இலக்கங்களைச் சொல்லுங்கள்.', filled: (k, v) => `${k}: ${v}.`, formTitle: 'விண்ணப்பப் படிவம்' });
+Object.assign(T.te, { gender: 'మీరు పురుషులా, స్త్రీనా లేదా ఇతరులా?', aadhaar: 'మీ ఆధార్ నంబర్ చివరి నాలుగు అంకెలు చెప్పండి.', filled: (k, v) => `${k}: ${v}.`, formTitle: 'దరఖాస్తు ఫారం' });
+Object.assign(T.en.k, { gender: 'gender', aadhaar: 'Aadhaar last four digits', location: 'location' });
+Object.assign(T.hi.k, { gender: 'लिंग', aadhaar: 'आधार के आखिरी चार अंक', location: 'स्थान' });
+Object.assign(T.ta.k, { gender: 'பாலினம்', aadhaar: 'ஆதார் கடைசி நான்கு இலக்கங்கள்', location: 'இடம்' });
+Object.assign(T.te.k, { gender: 'లింగం', aadhaar: 'ఆధార్ చివరి నాలుగు అంకెలు', location: 'ప్రదేశం' });
+// Form fields that are filled by voice, in order, and the words that name each one for corrections.
+const FORM = ['name', 'mobile', 'gender', 'aadhaar'];
+const FIELD_WORDS = { name: /name|नाम|பெயர்|పేరు/i, mobile: /mobile|phone|number|मोबाइल|फोन|நம்பர்|மொபைல்|మొబైల్|నంబర్/i, gender: /gender|लिंग|பாலினம்|లింగం/i, aadhaar: /aadhaar|aadhar|आधार|ஆதார்|ఆధార్/i };
 // Intent words in each language, including common Hinglish forms.
 const YES = /\b(yes|yeah|yep|ok|okay|correct|right|sure|haan|han|ha|sahi|submit)\b|हाँ|हां|सही|जी|ஆம்|சரி|అవును|సరే/i;
 const NO = /\b(no|nope|nahi|nahin|wrong|cancel)\b|नहीं|नही|गलत|இல்லை|தவறு|కాదు|వద్దు/i;
@@ -79,6 +91,8 @@ function parseSlot(step, raw) {
   if (step === 'occ') { const hit = OCC.find(([re]) => re.test(raw)); return hit ? hit[1] : 'worker'; }
   if (step === 'inc') return parseIncome(raw);
   if (step === 'mobile') { const d = s.replace(/\D/g, ''); return d.length >= 10 ? d.slice(-10) : null; }
+  if (step === 'gender') return /female|woman|girl|mahila|लड़की|महिला|स्त्री|பெண்|స్త్రీ|ఆడ/i.test(raw) ? 'Female' : /male|man|boy|purush|पुरुष|आदमी|ஆண்|పురుష|మగ/i.test(raw) ? 'Male' : /other|अन्य|மற்ற|ఇతర/i.test(raw) ? 'Other' : null;
+  if (step === 'aadhaar') { const d = s.replace(/\D/g, ''); return d.length >= 4 ? d.slice(-4) : null; }
   return raw.trim() || null; // loc and name accept free text
 }
 
@@ -98,50 +112,60 @@ async function handle(raw, confidence = 1) {
   $('heard').textContent = '“' + raw + '”';
   if (!raw.trim()) return sayThenListen(t().noise);
   if (STATUS.test(raw) && S.lastId) return showStatus();
+  const inForm = FORM.includes(S.step) || S.step === 'submit';
+  if (inForm && CHANGE.test(raw)) { // "change my mobile number" jumps straight to that field
+    const field = FORM.find(f => FIELD_WORDS[f].test(raw));
+    if (field) { S.pending = null; S.editing = true; S.step = field; renderForm(); return sayThenListen(t()[field]); }
+  }
   if (CHANGE.test(raw)) return goBack();
-  if (S.step === 'confirm') { // low-confidence or critical answer read back to the user
+  if (S.step === 'confirm') { // important or low-confidence answers are read back first
     if (YES.test(raw)) { const p = S.pending; S.pending = null; return store(p.step, p.value); }
-    if (NO.test(raw)) { const back = S.pending.step; S.pending = null; S.step = back; return sayThenListen(t()[S.step === 'inc' ? 'inc' : S.step]); }
+    if (NO.test(raw)) { S.step = S.pending.step; S.pending = null; return sayThenListen(t()[S.step]); }
     return sayThenListen(t().again);
   }
   if (S.step === 'idle') return begin();
   if (S.step === 'pick') return pickScheme(raw);
   if (S.step === 'submit') {
     if (YES.test(raw)) return submit();
-    if (NO.test(raw)) { S.step = 'pick'; return sayThenListen(t().cancelled + ' ' + t().pick); }
+    if (NO.test(raw)) { S.step = 'pick'; S.form = {}; $('appform') && $('appform').remove(); return sayThenListen(t().cancelled + ' ' + t().pick); }
     return sayThenListen(t().again);
   }
   const value = parseSlot(S.step, raw);
   if (value === null || confidence < 0.4) return sayThenListen(t().noise);
-  const readBack = ['age', 'income', 'mobile'].includes(S.step) || S.step === 'inc' || confidence < 0.75;
-  if (readBack && ['age', 'inc', 'mobile'].includes(S.step)) {
+  const CONFIRM = { age: 'age', inc: 'income', mobile: 'mobile', aadhaar: 'aadhaar' };
+  const key = CONFIRM[S.step] || (confidence < 0.75 && S.step === 'name' ? 'name' : null);
+  if (key) {
     S.pending = { step: S.step, value }; S.step = 'confirm';
-    const key = { age: 'age', inc: 'income', mobile: 'mobile number' }[S.pending.step];
-    return sayThenListen(t().heard(t().k[key === 'mobile number' ? 'mobile' : key], value) + ' ' + t().ask);
+    return sayThenListen(t().heard(t().k[key], value) + ' ' + t().ask);
   }
   store(S.step, value);
 }
 function begin() { S.step = 'age'; sayThenListen(t().age); }
 
 function goBack() {
-  const flow = ['age', 'loc', 'occ', 'inc'];
-  const i = flow.indexOf(S.step === 'confirm' ? S.pending.step : S.step);
+  const cur = S.step === 'confirm' ? S.pending.step : S.step;
   S.pending = null;
-  S.step = i > 0 ? flow[i - 1] : 'age';
-  if (!flow.includes(S.step)) S.step = 'age';
+  const fi = FORM.indexOf(cur);
+  if (fi >= 0) S.step = FORM[Math.max(0, fi - 1)];
+  else if (cur === 'submit') S.step = FORM[FORM.length - 1];
+  else S.step = order[Math.max(0, order.indexOf(cur) - 1)] || 'age';
+  if (FORM.includes(S.step)) renderForm();
   sayThenListen(t()[S.step]);
 }
 
 function store(step, value) {
-  if (['name', 'mobile'].includes(step)) {
+  if (FORM.includes(step)) { // each spoken answer appears in the form straight away
     S.form[step] = value;
-    if (step === 'name') { S.step = 'mobile'; return sayThenListen(t().mobile); }
-    S.step = 'submit'; renderForm(); return sayThenListen(t().review);
+    const fi = FORM.indexOf(step), got = t().filled(t().k[step], value);
+    S.step = S.editing || fi === FORM.length - 1 ? 'submit' : FORM[fi + 1];
+    S.editing = false;
+    renderForm();
+    return sayThenListen(S.step === 'submit' ? got + ' ' + t().review : got + ' ' + t()[S.step]);
   }
   S.profile[step === 'inc' ? 'income' : step === 'occ' ? 'occupation' : step === 'loc' ? 'location' : step] = value;
   const next = order[order.indexOf(step) + 1];
   if (next) { S.step = next; return sayThenListen(t()[next]); }
-  findSchemes();
+  return findSchemes();
 }
 
 async function findSchemes() {
@@ -159,13 +183,13 @@ function pickScheme(raw) {
   S.scheme = S.schemes[n - 1];
   if (!S.scheme) return sayThenListen(t().pick);
   S.form = { age: S.profile.age, location: S.profile.location };
-  S.step = 'name'; sayThenListen(t().name);
+  S.step = 'name'; renderForm(); sayThenListen(t().name);
 }
 
 async function submit() {
   const res = await fetch('/api/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ schemeId: S.scheme.id, form: S.form }) });
   const data = await res.json();
-  S.lastId = data.trackingId; S.step = 'pick';
+  S.lastId = data.trackingId; S.step = 'pick'; $('appform') && $('appform').remove();
   $('cards').insertAdjacentHTML('afterbegin', `<div class="card status"><h3>Application submitted</h3><p>${esc(data.scheme)}</p><p>Tracking number: <span class="pill">${data.trackingId}</span></p></div>`);
   say(t().done(data.trackingId));
 }
@@ -180,9 +204,15 @@ function renderSchemes() {
   $('cards').innerHTML = S.schemes.map((s, i) => `<div class="card"><h3>${i + 1}. ${esc(s.name)}</h3><p>${esc(s.benefit)}</p><p><b>Documents:</b> ${s.docs.map(esc).join(', ')}</p><p><b>Deadline:</b> ${esc(s.deadline)}</p></div>`).join('');
 }
 function renderForm() {
-  $('cards').insertAdjacentHTML('afterbegin', `<div class="card status"><h3>${esc(S.scheme.name)}: your application</h3><p>Name: ${esc(S.form.name)}</p><p>Mobile: ${esc(S.form.mobile)}</p><p>Age: ${S.form.age}, Location: ${esc(S.form.location)}</p></div>`);
+  const rows = [['name', 'Full name'], ['mobile', 'Mobile number'], ['gender', 'Gender'], ['aadhaar', 'Aadhaar (last 4 digits)'], ['age', 'Age'], ['location', 'State / village']];
+  const html = `<form id="appform" class="card form" aria-label="${esc(t().formTitle)}"><h3>${esc(t().formTitle)}: ${esc(S.scheme.name)}</h3>` +
+    rows.map(([k, label]) => `<label class="field ${S.step === k ? 'active' : ''} ${S.form[k] ? 'filled' : ''}"><span>${label}</span><input data-k="${k}" value="${esc(S.form[k] || '')}" ${['age', 'location'].includes(k) ? 'readonly' : ''}></label>`).join('') +
+    `<button type="button" id="sendform" ${S.step === 'submit' ? '' : 'disabled'}>Submit application</button></form>`;
+  const old = $('appform');
+  old ? old.outerHTML = html : $('cards').insertAdjacentHTML('afterbegin', html);
+  $('appform').oninput = e => { S.form[e.target.dataset.k] = e.target.value; }; // typing also works as a fallback
+  $('sendform').onclick = () => S.step === 'submit' && submit();
 }
-
 function setLang(code) {
   S.lang = code;
   document.documentElement.lang = code;
