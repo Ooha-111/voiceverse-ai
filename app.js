@@ -56,7 +56,7 @@ const OCC = [[/farm|kisan|agricultur|किसान|खेती|விவச�
 const NUM_WORDS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
 
 const $ = id => document.getElementById(id);
-const S = { lang: 'en', step: 'idle', profile: {}, schemes: [], scheme: null, form: {}, pending: null, listening: false };
+const S = { lang: 'en', step: 'idle', profile: {}, schemes: [], scheme: null, form: {}, pending: null, listening: false, retries: 0 };
 const order = ['age', 'loc', 'occ', 'inc'];
 
 function say(text, after) {
@@ -103,8 +103,13 @@ function listen() {
   r.lang = LANGS[S.lang][1];
   r.onstart = () => { S.listening = true; $('mic').classList.add('listening'); };
   r.onend = () => { S.listening = false; $('mic').classList.remove('listening'); };
-  r.onerror = () => sayThenListen(t().noise);
-  r.onresult = e => handle(e.results[0][0].transcript, e.results[0][0].confidence);
+  r.onerror = e => { // stop retrying when the mic itself is the problem, otherwise try at most twice
+    if (e.error === 'aborted') return;
+    if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e.error)) { S.retries = 0; return say('Please allow the microphone in your browser, then tap the mic.'); }
+    if (++S.retries > 2) { S.retries = 0; return say('I still cannot hear you. Tap the mic to try again, or type your answer below.'); }
+    sayThenListen(t().noise);
+  };
+  r.onresult = e => { S.retries = 0; handle(e.results[0][0].transcript, e.results[0][0].confidence); };
   r.start();
 }
 
@@ -222,7 +227,7 @@ $('langs').innerHTML = Object.entries(LANGS).map(([c, [n]]) => `<button data-cod
 $('langs').onclick = e => e.target.dataset.code && setLang(e.target.dataset.code);
 $('mic').onclick = () => {
   if (S.step === 'idle') return say(t().welcome, begin);
-  speechSynthesis.cancel(); listen();
+  speechSynthesis.cancel(); S.retries = 0; listen();
 };
 $('typed').onsubmit = e => { e.preventDefault(); const v = $('text').value; $('text').value = ''; if (S.step === 'idle') return begin(); handle(v); };
 setLang('en');
